@@ -119,7 +119,8 @@ test.describe('Real API contracts', () => {
     // vurmuyoruz: OSM wiki'si 406/429 sonrasi en az 30 sn beklenmesini, tekrar
     // tekrar 406/429 alan istemcilerin daha hizli banlandigini soyluyor.
     const failures = [];
-    let res = null;
+    let data = null;
+
     for (const endpoint of OVERPASS_ENDPOINTS) {
       const host = new URL(endpoint).host;
       const result = await attempt(() =>
@@ -135,26 +136,37 @@ test.describe('Real API contracts', () => {
           timeout: 15000,
         })
       );
-      if (result.res?.ok()) {
-        res = result.res;
-        break;
+
+      if (!result.res?.ok()) {
+        failures.push({
+          host,
+          // 403: aynalar paylasimli bulut IP'lerini (CI runner'lari dahil) toptan engelleyebiliyor.
+          transient: !result.res || result.res.status() === 403,
+          detail: result.reason ?? `HTTP ${result.res.status()}`,
+        });
+        continue;
       }
-      failures.push({
-        host,
-        // 403: aynalar paylasimli bulut IP'lerini (CI runner'lari dahil) toptan engelleyebiliyor;
-        // bu da yanit seklinin degistigi anlamina gelmiyor.
-        transient: !result.res || result.res.status() === 403,
-        detail: result.reason ?? `HTTP ${result.res.status()}`,
-      });
+
+      // Some Overpass mirrors or intermediaries return an HTML/XML error page with HTTP 200.
+      // Treat an unparsable body as a temporary mirror failure and try the next endpoint.
+      // A valid JSON response with an unexpected shape remains a contract failure below.
+      try {
+        data = JSON.parse(await result.res.text());
+        break;
+      } catch {
+        failures.push({
+          host,
+          transient: true,
+          detail: 'HTTP 200, yanit gecerli JSON degil (HTML/XML veya bozuk govde)',
+        });
+      }
     }
 
     const summary = failures.map((f) => `${f.host}: ${f.detail}`).join(' | ');
-    // Hicbir ayna cevap vermediyse ve hepsi gecici hataysa: sozlesme degil, musaitlik sorunu.
-    test.skip(!res && failures.every((f) => f.transient), `Tum Overpass aynalari gecici olarak musait degil (${summary}).`);
-    // Kalici bir hata (or. 400/403) varsa ve calisan ayna yoksa uygulama da POI yukleyemez - kirmizi.
-    expect(res, `Calisan Overpass aynasi yok: ${summary}`).toBeTruthy();
-
-    const data = await res.json();
+    // No usable mirror and only availability/transport failures: skip rather than report a
+    // false contract regression. A valid JSON payload with the wrong shape still fails below.
+    test.skip(!data && failures.every((f) => f.transient), `Tum Overpass aynalari gecici olarak kullanilamiyor (${summary}).`);
+    expect(data, `Gecerli JSON donduren Overpass aynasi yok: ${summary}`).toBeTruthy();
     expect(Array.isArray(data.elements)).toBeTruthy();
     expect(data.elements.length).toBeGreaterThan(0);
 
