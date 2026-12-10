@@ -1,8 +1,16 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { JSDOM } from 'jsdom';
 import { Storage } from '../../src/js/services/storage.js';
 
+const browserStorage = new JSDOM('', { url: 'https://altay.test' }).window.localStorage;
+
 beforeEach(() => {
+  vi.stubGlobal('localStorage', browserStorage);
   localStorage.clear();
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
 describe('Storage.theme mode', () => {

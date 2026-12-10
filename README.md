@@ -8,6 +8,38 @@
 
 ---
 
+## ⚡ Kolay Kurulum
+
+### Ön Koşullar
+- **Node.js** 18+ (önerilen: 20 LTS)
+- **npm** 9+
+
+### Adım Adım
+
+```bash
+# 1. Depoyu klonlayın
+git clone https://github.com/an1lbayram/Altay.git
+cd Altay
+
+# 2. Bağımlılıkları yükleyin
+npm install
+
+# 3. Geliştirme sunucusunu başlatın (http://localhost:3000)
+npm run dev
+```
+
+### Derleme & Diğer Komutlar
+
+```bash
+npm run build          # Production derlemesi (dist/ klasörüne çıktı)
+npm run preview        # Production derlemesini yerel önizleme
+npm run lint           # ESLint ile kod kontrolü
+npm run test:unit      # Vitest ile birim testleri
+npm test               # Playwright ile uçtan uca testler
+```
+
+---
+
 ## ✨ Özellikler
 
 ### Harita & Keşif

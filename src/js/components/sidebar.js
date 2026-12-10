@@ -23,7 +23,7 @@ export function renderSidebar() {
     </div>
 
     <!-- Tab Content -->
-    <div id="sidebar-tab-content" class="space-y-3 overflow-y-auto max-h-[calc(100vh-280px)] pr-1">
+    <div id="sidebar-tab-content" class="flex-1 min-h-0 space-y-3 overflow-y-auto overscroll-contain pr-1">
       ${renderTabBody()}
     </div>
   `;
@@ -116,7 +116,7 @@ function renderPoiCardHtml(poi, isFavoriteItem = false) {
   const isFav = Storage.isFavorite(poi.id);
 
   return `
-    <div data-id="${poi.id}" class="poi-card group p-3.5 rounded-2xl bg-white dark:bg-slate-800/80 hover:bg-teal-50/50 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800 transition-all duration-200 shadow-sm hover:shadow-md cursor-pointer flex items-start gap-3">
+    <div data-id="${escapeHtml(poi.id)}" class="poi-card group p-3.5 rounded-2xl bg-white dark:bg-slate-800/80 hover:bg-teal-50/50 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-800 transition-all duration-200 shadow-sm hover:shadow-md cursor-pointer flex items-start gap-3">
       <div class="w-10 h-10 rounded-xl bg-teal-100 dark:bg-teal-950 text-teal-700 dark:text-teal-300 flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform mt-0.5">
         <i class="fa-solid ${categoryInfo.icon} text-lg"></i>
       </div>
@@ -134,10 +134,10 @@ function renderPoiCardHtml(poi, isFavoriteItem = false) {
         </h2>
 
         <div class="flex items-center justify-between gap-2 mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-700/50">
-          <button data-action="center" data-id="${poi.id}" class="text-[11px] font-semibold text-teal-600 dark:text-teal-400 hover:underline flex items-center gap-1">
+          <button data-action="center" data-id="${escapeHtml(poi.id)}" class="text-[11px] font-semibold text-teal-600 dark:text-teal-400 hover:underline flex items-center gap-1">
             <i class="fa-solid fa-location-dot"></i> Haritada Göster
           </button>
-          <button data-action="detail" data-id="${poi.id}" class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white flex items-center gap-1">
+          <button data-action="detail" data-id="${escapeHtml(poi.id)}" class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white flex items-center gap-1">
             <i class="fa-solid fa-circle-info"></i> Detay <i class="fa-solid fa-chevron-right text-[9px]"></i>
           </button>
         </div>

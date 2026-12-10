@@ -1,7 +1,7 @@
 // NOTE: cache name renamed from "historiamap-*" to "altay-*" to match the project name.
 // The activate handler below already deletes any cache whose name doesn't match CACHE_NAME,
 // so old "historiamap-*" caches will be cleaned up automatically on next activation.
-const CACHE_NAME = 'altay-v1.2';
+const CACHE_NAME = 'altay-v1.3';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
@@ -13,7 +13,11 @@ const ASSETS_TO_CACHE = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(ASSETS_TO_CACHE);
+      // Cache each asset independently: one missing/broken asset (e.g. a stale
+      // path after a rename) must not abort install for the rest, unlike cache.addAll().
+      return Promise.all(
+        ASSETS_TO_CACHE.map((url) => cache.add(url).catch(() => {}))
+      );
     }).then(() => self.skipWaiting())
   );
 });
@@ -67,7 +71,15 @@ self.addEventListener('fetch', (event) => {
         return response;
       })
       .catch(() => {
-        return caches.match(event.request);
+        return caches.match(event.request).then((cached) => {
+          if (cached) return cached;
+          // Offline navigation with no matching cache entry: fall back to the
+          // cached shell instead of letting the fetch reject.
+          if (event.request.mode === 'navigate') {
+            return caches.match('/index.html');
+          }
+          return Response.error();
+        });
       })
   );
 });

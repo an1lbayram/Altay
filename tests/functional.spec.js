@@ -39,7 +39,14 @@ test.describe('Core app functionality', () => {
 
   test('radius slider updates the label and reloads POIs on change', async ({ page }) => {
     await expect(page.getByText(/tarihi yer bulundu/)).toBeVisible({ timeout: 10000 });
-    await page.locator('#radiusSlider').fill('20');
+    // .fill() on <input type="range"> doesn't reliably dispatch input/change across
+    // engines (flaky on WebKit in particular) — set the value directly and fire the
+    // same events a real drag would, which is what the app's listeners react to.
+    await page.locator('#radiusSlider').evaluate((el) => {
+      el.value = '20';
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    });
     await expect(page.locator('#radiusValue')).toHaveText('20');
   });
 

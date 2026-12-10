@@ -3,24 +3,49 @@ import { getWikidataDetails } from './wikidata.js';
 import { getLiveWeather, getElevation, isUnescoWorldHeritage } from './freeApis.js';
 
 /**
+ * Extracts the fulfilled value from a Promise.allSettled() result, logging the
+ * source name on rejection so one failing API never blocks the others.
+ */
+function settledOrFallback(result, sourceName, fallback = null) {
+  if (result.status === 'fulfilled') return result.value;
+  console.warn(`Data fusion: "${sourceName}" kaynağı başarısız oldu, diğer kaynaklarla devam ediliyor.`, result.reason);
+  return fallback;
+}
+
+/**
  * Multi-Source Data Fusion Engine (OSM + Wikidata + Wikipedia + Wikimedia + Open-Meteo + Open-Elevation + UNESCO)
+ * Her kaynak birbirinden bağımsız çözümlenir: biri başarısız olsa/throw etse bile
+ * diğer kaynaklar bloklanmaz ve sonuç güvenli varsayılan değerlerle doldurulur.
  */
 export async function fetchEnrichedPoiDetails(poi, regionContext = '') {
   const poiCoords = { lat: poi.lat, lng: poi.lng };
   const tags = poi.tags || {};
 
-  // 1. Parallel API fetches for maximum performance
+  // 1. Independent, fault-tolerant parallel API fetches (one failure never blocks the rest)
   const wikidataId = tags.wikidata || tags['subject:wikidata'];
-  
-  const [wikidataInfo, weatherData, elevationMeters] = await Promise.all([
+
+  const [wikidataResult, weatherResult, elevationResult] = await Promise.allSettled([
     wikidataId ? getWikidataDetails(wikidataId) : Promise.resolve(null),
     getLiveWeather(poi.lat, poi.lng),
     getElevation(poi.lat, poi.lng)
   ]);
 
-  // 2. Fetch Wikipedia summary with strict region & coordinate validation
+  const wikidataInfo = settledOrFallback(wikidataResult, 'Wikidata', null);
+  const weatherData = settledOrFallback(weatherResult, 'Open-Meteo', null);
+  const elevationMeters = settledOrFallback(elevationResult, 'Open-Elevation', null);
+
+  // 2. Fetch Wikipedia summary with strict region & coordinate validation (isolated failure)
   const wikipediaTag = tags.wikipedia || (wikidataInfo?.label ? `tr:${wikidataInfo.label}` : '');
-  const wikiInfo = await getWikipediaInfo(wikipediaTag, poi.name, regionContext, poiCoords);
+  const [wikiResult] = await Promise.allSettled([
+    getWikipediaInfo(wikipediaTag, poi.name, regionContext, poiCoords)
+  ]);
+  const wikiInfo = settledOrFallback(wikiResult, 'Wikipedia', {
+    title: poi.name,
+    extract: 'Bu tarihi mekan için bilgi hazırlanmaktadır.',
+    thumbnail: '',
+    pageUrl: '',
+    description: ''
+  });
 
   // 3. Check UNESCO World Heritage status
   const isUnesco = isUnescoWorldHeritage(poi.name, tags);

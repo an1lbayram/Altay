@@ -24,67 +24,82 @@ let activeAbortController = null;
  * Fetch POIs around a given lat/lng and radius (in km) using optimized nwr queries
  */
 export async function fetchPOIs({ lat, lng, radius, category = 'all' }) {
+  if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180) {
+    throw new TypeError('Geçersiz arama koordinatları.');
+  }
+  if (!Number.isFinite(radius) || radius < 0) {
+    throw new TypeError('Geçersiz arama yarıçapı.');
+  }
   if (activeAbortController) {
     activeAbortController.abort();
   }
-  activeAbortController = new AbortController();
+  const controller = new AbortController();
+  activeAbortController = controller;
 
-  const { signal } = activeAbortController;
+  const { signal } = controller;
 
   // Cap max radius to 50km for API stability
   const radiusKm = Math.min(radius, 50);
 
   // Inside Turkey: prebuilt OpenStreetMap data, no dependency on the public Overpass servers.
-  const staticElements = await fetchStaticElements({ lat, lng, radiusKm, category, signal });
-  if (staticElements) {
-    return processElements(staticElements, lat, lng);
-  }
+  try {
+    const staticElements = await fetchStaticElements({ lat, lng, radiusKm, category, signal });
+    if (staticElements !== null) return processElements(staticElements, lat, lng);
 
-  const radiusMeters = radiusKm * 1000;
-  const filterStr = overpassFilter(category, `around:${radiusMeters},${lat},${lng}`);
-  const query = `[out:json][timeout:30];(${filterStr});out center;`;
+    const radiusMeters = radiusKm * 1000;
+    const filterStr = overpassFilter(category, `around:${radiusMeters},${lat},${lng}`);
+    const query = `[out:json][timeout:30];(${filterStr});out center;`;
 
-  let lastError = null;
-  for (const endpoint of OVERPASS_ENDPOINTS) {
-    try {
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
-          'User-Agent': 'AltayApp/1.0 (https://an1lbayram-github-io.vercel.app/)'
-        },
-        body: `data=${encodeURIComponent(query)}`,
-        // Combine the shared cancellation controller (used to abort stale requests when the
-        // user changes location/category) with a per-endpoint 15s timeout so a slow/unresponsive
-        // Overpass mirror doesn't hang the request indefinitely.
-        signal: AbortSignal.any([signal, AbortSignal.timeout(15000)])
-      });
+    let lastError = null;
+    for (const endpoint of OVERPASS_ENDPOINTS) {
+      try {
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+            'User-Agent': 'AltayApp/1.0 (https://an1lbayram-github-io.vercel.app/)'
+          },
+          body: `data=${encodeURIComponent(query)}`,
+          // Combine the shared cancellation controller (used to abort stale requests when the
+          // user changes location/category) with a per-endpoint 15s timeout so a slow/unresponsive
+          // Overpass mirror doesn't hang the request indefinitely.
+          signal: AbortSignal.any([signal, AbortSignal.timeout(15000)])
+        });
 
-      if (!response.ok) {
-        throw new Error(`HTTP Error ${response.status}`);
+        if (!response.ok) {
+          throw new Error(`HTTP Error ${response.status}`);
+        }
+
+        const text = await response.text();
+        if (!text || text.trimStart().startsWith('<')) {
+          throw new Error('Invalid JSON response');
+        }
+
+        const data = JSON.parse(text);
+        if (data?.remark && OVERPASS_RUNTIME_ERROR.test(data.remark)) {
+          throw new Error(`Overpass query failed: ${data.remark}`);
+        }
+
+        if (!data || !Array.isArray(data.elements)) throw new Error('Invalid Overpass response');
+        return processElements(data.elements, lat, lng);
+      } catch (err) {
+        // Check the caller signal as well: AbortSignal.any() may expose its reason as
+        // TimeoutError or a caller-provided value, but a superseded search must never retry.
+        if (signal.aborted) throw signal.reason ?? err;
+        if (err?.name === 'AbortError') throw err;
+        if (err?.name === 'TimeoutError') {
+          lastError = new Error(`Overpass endpoint timed out: ${endpoint}`, { cause: err });
+        } else {
+          lastError = err;
+        }
+        console.warn(`Endpoint ${endpoint} failed, trying next...`, err);
       }
-
-      const text = await response.text();
-      if (!text || text.startsWith('<')) {
-        throw new Error('Invalid JSON response');
-      }
-
-      const data = JSON.parse(text);
-      if (data?.remark && OVERPASS_RUNTIME_ERROR.test(data.remark)) {
-        throw new Error(`Overpass query failed: ${data.remark}`);
-      }
-
-      return processElements(data?.elements || [], lat, lng);
-    } catch (err) {
-      if (err.name === 'AbortError') {
-        throw err;
-      }
-      lastError = err;
-      console.warn(`Endpoint ${endpoint} failed, trying next...`, err);
     }
-  }
 
-  throw lastError || new Error('Tarihi mekan verileri çekilemedi.');
+    throw lastError || new Error('Tarihi mekan verileri çekilemedi.');
+  } finally {
+    if (activeAbortController === controller) activeAbortController = null;
+  }
 }
 
 /**
@@ -95,9 +110,9 @@ export function processElements(elements, lat, lng) {
   // Process & clean elements
   return elements
     .map(el => {
-      const poiLat = el.lat || el.center?.lat;
-      const poiLng = el.lon || el.center?.lon;
-      if (!poiLat || !poiLng) return null;
+      const poiLat = el?.lat ?? el?.center?.lat;
+      const poiLng = el?.lon ?? el?.center?.lon;
+      if (!Number.isFinite(poiLat) || !Number.isFinite(poiLng)) return null;
 
       const tags = el.tags || {};
       let name = tags.name || tags['name:tr'] || tags['name:en'] || tags.alt_name || tags.official_name;

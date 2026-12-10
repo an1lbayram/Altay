@@ -31,9 +31,17 @@ export default defineConfig({
   // code 1" birakiyor ve hangi testin neden dustugu ancak artifact
   // indirilerek anlasilabiliyor.
   reporter: process.env.CI ? [['list'], ['github'], ['html', { open: 'never' }]] : 'list',
+  // Default 5s is tight once all 4 browser projects run fullyParallel on the same
+  // machine — Firefox/WebKit are noticeably slower than Chromium under that CPU
+  // contention, which was turning plain head/meta-tag assertions flaky even though
+  // nothing about the page itself was slow or wrong.
+  expect: {
+    timeout: 10000,
+  },
   use: {
     baseURL: BASE_URL,
     trace: 'retain-on-failure',
+    actionTimeout: 15000,
   },
   webServer: {
     command: `npm run build && npm run preview -- --port ${PORT} --strictPort`,

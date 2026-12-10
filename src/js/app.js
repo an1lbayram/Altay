@@ -101,7 +101,7 @@ function bindEvents() {
       }
 
       dom.searchSuggestions.innerHTML = results.map(item => `
-        <button data-lat="${item.lat}" data-lng="${item.lng}" data-name="${escapeHtml(item.shortName)}" data-city="${escapeHtml(item.cityName)}" class="suggestion-item w-full text-left px-4 py-2.5 hover:bg-teal-50 dark:hover:bg-slate-800 flex items-center gap-3 transition-colors border-b border-slate-100 dark:border-slate-800 last:border-none text-xs font-medium">
+        <button data-lat="${escapeHtml(item.lat)}" data-lng="${escapeHtml(item.lng)}" data-name="${escapeHtml(item.shortName)}" data-city="${escapeHtml(item.cityName)}" class="suggestion-item w-full text-left px-4 py-2.5 hover:bg-teal-50 dark:hover:bg-slate-800 flex items-center gap-3 transition-colors border-b border-slate-100 dark:border-slate-800 last:border-none text-xs font-medium">
           <i class="fa-solid fa-location-dot text-teal-600 dark:text-teal-400"></i>
           <span class="truncate text-slate-800 dark:text-slate-200">${escapeHtml(item.name)}</span>
         </button>

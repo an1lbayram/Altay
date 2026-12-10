@@ -3,6 +3,7 @@ import {
   calculateDistance,
   formatDistance,
   escapeHtml,
+  safeHttpUrl,
   debounce,
   getPoiCategory,
   CATEGORIES,
@@ -50,6 +51,21 @@ describe('escapeHtml', () => {
 
   it('coerces non-string input to a string before escaping', () => {
     expect(escapeHtml(42)).toBe('42');
+  });
+});
+
+describe('safeHttpUrl', () => {
+  it('accepts absolute HTTP and HTTPS URLs', () => {
+    expect(safeHttpUrl('https://example.com/image.jpg')).toBe('https://example.com/image.jpg');
+    expect(safeHttpUrl('http://example.com')).toBe('http://example.com/');
+  });
+
+  it('rejects unsafe schemes and invalid or empty values', () => {
+    expect(safeHttpUrl('javascript:alert(1)')).toBe('');
+    expect(safeHttpUrl('data:text/html,<script>alert(1)</script>')).toBe('');
+    expect(safeHttpUrl('')).toBe('');
+    expect(safeHttpUrl(null)).toBe('');
+    expect(safeHttpUrl(42)).toBe('');
   });
 });
 

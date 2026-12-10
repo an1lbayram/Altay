@@ -2,7 +2,7 @@ import { fetchEnrichedPoiDetails } from '../services/dataFusion.js';
 import { speakText, stopSpeech, isAudioGuidePlaying } from './tts.js';
 import { Storage } from '../services/storage.js';
 import { showToast } from './toast.js';
-import { formatDistance, escapeHtml } from '../utils/helpers.js';
+import { formatDistance, escapeHtml, safeHttpUrl } from '../utils/helpers.js';
 import { state } from '../state.js';
 import { centerMap } from './map.js';
 
@@ -13,13 +13,13 @@ export function initModal() {
 
   modalEl = document.createElement('div');
   modalEl.id = 'poi-detail-modal';
-  modalEl.className = 'fixed inset-0 z-[9990] flex items-center justify-center p-4 sm:p-6 opacity-0 pointer-events-none transition-all duration-300 backdrop-blur-md bg-slate-950/60';
+  modalEl.className = 'fixed inset-0 z-[9990] flex items-center justify-center p-2 sm:p-6 opacity-0 pointer-events-none transition-all duration-300 backdrop-blur-md bg-slate-950/60';
 
   modalEl.innerHTML = `
-    <div class="relative bg-white dark:bg-slate-900 rounded-3xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-200 dark:border-slate-800 transition-all transform scale-95 duration-300" id="modal-container">
+    <div class="poi-modal-container relative flex flex-col bg-white dark:bg-slate-900 rounded-3xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-200 dark:border-slate-800 transition-all transform scale-95 duration-300" id="modal-container">
       
       <!-- Hero Header Image -->
-      <div class="relative h-56 w-full bg-slate-800 overflow-hidden group">
+      <div class="poi-modal-hero relative h-40 sm:h-56 w-full bg-slate-800 overflow-hidden group">
         <img id="modal-image" src="" alt="" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
         <div class="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/30 to-transparent"></div>
         
@@ -56,7 +56,7 @@ export function initModal() {
       </div>
 
       <!-- Content Body -->
-      <div class="p-6 space-y-4 max-h-[55vh] overflow-y-auto">
+      <div class="poi-modal-content flex-1 p-4 sm:p-6 space-y-4 overflow-y-auto">
         <!-- Audio Reader Control -->
         <div class="flex items-center justify-between p-3.5 rounded-2xl bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-900/50">
           <div class="flex items-center gap-3">
@@ -96,16 +96,16 @@ export function initModal() {
       </div>
 
       <!-- Footer Controls -->
-      <div class="p-5 bg-slate-50 dark:bg-slate-900/80 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
-        <button id="modal-bookmark-btn" class="flex-1 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-semibold py-2.5 px-4 rounded-xl transition-all text-xs flex items-center justify-center gap-2">
+      <div class="poi-modal-footer p-3 sm:p-5 bg-slate-50 dark:bg-slate-900/80 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 sm:gap-3">
+        <button id="modal-bookmark-btn" class="min-w-0 flex-1 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-semibold py-2.5 px-2 sm:px-4 rounded-xl transition-all text-[11px] sm:text-xs whitespace-nowrap flex items-center justify-center gap-2">
           <i class="fa-regular fa-bookmark"></i> Kaydet
         </button>
 
-        <a id="modal-maps-link" href="#" target="_blank" rel="noopener noreferrer" class="flex-1 bg-teal-600 hover:bg-teal-700 text-white font-semibold py-2.5 px-4 rounded-xl transition-all text-xs flex items-center justify-center gap-2 shadow-md">
+        <a id="modal-maps-link" href="#" target="_blank" rel="noopener noreferrer" class="min-w-0 flex-1 bg-teal-600 hover:bg-teal-700 text-white font-semibold py-2.5 px-2 sm:px-4 rounded-xl transition-all text-[11px] sm:text-xs whitespace-nowrap flex items-center justify-center gap-2 shadow-md">
           <i class="fa-solid fa-diamond-turn-right"></i> Yol Tarifi
         </a>
 
-        <button id="modal-share-btn" class="w-10 h-10 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl flex items-center justify-center transition-all" aria-label="Paylaş">
+        <button id="modal-share-btn" class="w-10 h-10 flex-shrink-0 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl flex items-center justify-center transition-all" aria-label="Paylaş">
           <i class="fa-solid fa-share-nodes"></i>
         </button>
       </div>
@@ -152,16 +152,18 @@ export async function openPoiModal(poi) {
   imageEl.alt = poi.name;
   descEl.innerHTML = '<div class="flex items-center gap-2 text-slate-500"><i class="fa-solid fa-spinner animate-spin"></i> Özgür API ağlarından veriler çekiliyor...</div>';
 
-  mapsLink.href = `https://www.google.com/maps/dir/?api=1&destination=${poi.lat},${poi.lng}`;
+  mapsLink.href = Number.isFinite(poi.lat) && Number.isFinite(poi.lng)
+    ? `https://www.google.com/maps/dir/?api=1&destination=${poi.lat},${poi.lng}`
+    : '#';
 
   // Update Bookmark state
   const updateBookmarkUI = () => {
     const isFav = Storage.isFavorite(poi.id);
     if (isFav) {
-      bookmarkBtn.className = 'flex-1 bg-amber-500 hover:bg-amber-600 text-white font-semibold py-2.5 px-4 rounded-xl transition-all text-xs flex items-center justify-center gap-2 shadow-md';
+      bookmarkBtn.className = 'min-w-0 flex-1 bg-amber-500 hover:bg-amber-600 text-white font-semibold py-2.5 px-2 sm:px-4 rounded-xl transition-all text-[11px] sm:text-xs whitespace-nowrap flex items-center justify-center gap-2 shadow-md';
       bookmarkBtn.innerHTML = '<i class="fa-solid fa-bookmark"></i> Kaydedildi';
     } else {
-      bookmarkBtn.className = 'flex-1 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-semibold py-2.5 px-4 rounded-xl transition-all text-xs flex items-center justify-center gap-2';
+      bookmarkBtn.className = 'min-w-0 flex-1 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-semibold py-2.5 px-2 sm:px-4 rounded-xl transition-all text-[11px] sm:text-xs whitespace-nowrap flex items-center justify-center gap-2';
       bookmarkBtn.innerHTML = '<i class="fa-regular fa-bookmark"></i> Kaydet';
     }
   };
@@ -194,7 +196,7 @@ export async function openPoiModal(poi) {
   const nearbyPois = state.pois.filter(p => p.id !== poi.id).slice(0, 5);
   if (nearbyPois.length > 0) {
     nearbyList.innerHTML = nearbyPois.map(n => `
-      <button data-id="${n.id}" class="nearby-item flex-shrink-0 w-36 p-2 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/60 text-left hover:border-teal-500 transition-all">
+      <button data-id="${escapeHtml(n.id)}" class="nearby-item flex-shrink-0 w-36 p-2 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/60 text-left hover:border-teal-500 transition-all">
         <span class="text-[9px] font-bold text-teal-600 dark:text-teal-400 uppercase truncate block">${escapeHtml(n.category)}</span>
         <span class="text-xs font-bold text-slate-800 dark:text-slate-200 truncate block mt-0.5">${escapeHtml(n.name)}</span>
         <span class="text-[10px] text-slate-400 block mt-1"><i class="fa-solid fa-location-arrow text-[8px]"></i> ${formatDistance(n.distance)}</span>
@@ -220,7 +222,8 @@ export async function openPoiModal(poi) {
   const enriched = await fetchEnrichedPoiDetails(poi, regionContext);
 
   if (enriched.image) {
-    imageEl.src = enriched.image;
+    const imageUrl = safeHttpUrl(enriched.image);
+    if (imageUrl) imageEl.src = imageUrl;
   }
 
   // Handle UNESCO Badge
@@ -253,9 +256,10 @@ export async function openPoiModal(poi) {
   }
 
   let textContent = enriched.extract || 'Bu tarihi mekan için detaylı arşiv araştırması devam etmektedir.';
+  const pageUrl = safeHttpUrl(enriched.pageUrl);
   descEl.innerHTML = `
     <p class="mb-3">${escapeHtml(textContent)}</p>
-    ${enriched.pageUrl ? `<a href="${enriched.pageUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs font-bold text-teal-600 hover:text-teal-700 dark:text-teal-400">Arşiv Kaynağında Devamını Oku <i class="fa-solid fa-arrow-right text-[10px]"></i></a>` : ''}
+    ${pageUrl ? `<a href="${escapeHtml(pageUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs font-bold text-teal-600 hover:text-teal-700 dark:text-teal-400">Arşiv Kaynağında Devamını Oku <i class="fa-solid fa-arrow-right text-[10px]"></i></a>` : ''}
   `;
 
   // Render "Tarihi Künye" (Fused Specs Grid)

@@ -35,28 +35,38 @@ async function fetchJson(url) {
   }
 }
 
+function isValidRow(row) {
+  return Array.isArray(row) && row.length >= 5 &&
+    Object.hasOwn(TYPES, row[0]) && (typeof row[1] === 'string' || Number.isFinite(row[1])) &&
+    Number.isFinite(row[2]) && row[2] >= -90 && row[2] <= 90 &&
+    Number.isFinite(row[3]) && row[3] >= -180 && row[3] <= 180 &&
+    (row[4] == null || (typeof row[4] === 'object' && !Array.isArray(row[4])));
+}
+
 // Kucuk ve paylasilan istekler: tek bir aramanin iptali digerlerini bozmasin diye sinyal
 // verilmiyor; basarisiz olursa onbellekten cikip sonraki aramada tekrar deneniyor.
 function loadIndex() {
   if (!indexPromise) {
-    indexPromise = fetchJson(`${DATA_BASE}/index.json`).then((index) => {
-      const valid = index && typeof index.cellSize === 'number' && index.cells && typeof index.cells === 'object';
-      if (!valid) indexPromise = null;
+    const promise = fetchJson(`${DATA_BASE}/index.json`).then((index) => {
+      const valid = index && Number.isFinite(index.cellSize) && index.cellSize > 0 &&
+        index.cells && typeof index.cells === 'object' && !Array.isArray(index.cells);
+      if (!valid && indexPromise === promise) indexPromise = null;
       return valid ? index : null;
     });
+    indexPromise = promise;
   }
   return indexPromise;
 }
 
 function loadCell(path) {
   if (!cellPromises.has(path)) {
-    cellPromises.set(
-      path,
-      fetchJson(`${DATA_BASE}/${path}.json`).then((rows) => {
-        if (!Array.isArray(rows)) cellPromises.delete(path);
-        return Array.isArray(rows) ? rows : null;
-      })
-    );
+    const promise = fetchJson(`${DATA_BASE}/${path}.json`).then((rows) => {
+      const valid = Array.isArray(rows) && rows.every(isValidRow);
+      // A reset or a newer load may have replaced this promise while fetch was pending.
+      if (!valid && cellPromises.get(path) === promise) cellPromises.delete(path);
+      return valid ? rows : null;
+    });
+    cellPromises.set(path, promise);
   }
   return cellPromises.get(path);
 }
@@ -75,6 +85,10 @@ function toOverpassElement([t, id, lat, lon, tags]) {
  * degilse veya veri yuklenemezse null doner - o zaman cagiran Overpass'a gecer.
  */
 export async function fetchStaticElements({ lat, lng, radiusKm, category = 'all', signal }) {
+  throwIfAborted(signal);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || !Number.isFinite(radiusKm) || radiusKm < 0) {
+    return null;
+  }
   const index = await loadIndex();
   throwIfAborted(signal);
   if (!index) return null;
@@ -93,7 +107,8 @@ export async function fetchStaticElements({ lat, lng, radiusKm, category = 'all'
       const counts = index.cells[`${i}_${j}`];
       if (!counts) continue;
       wanted.forEach((layer) => {
-        if (counts[layerNames.indexOf(layer)] > 0) paths.push(`${layer}/${i}_${j}`);
+        const layerIndex = layerNames.indexOf(layer);
+        if (layerIndex >= 0 && Number(counts[layerIndex]) > 0) paths.push(`${layer}/${i}_${j}`);
       });
     }
   }

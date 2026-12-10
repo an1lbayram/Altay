@@ -36,13 +36,24 @@ export function formatDistance(distanceKm) {
  * Escape HTML to prevent XSS attacks
  */
 export function escapeHtml(str) {
-  if (!str) return '';
+  if (str === null || str === undefined) return '';
   return String(str)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#039;');
+}
+
+/** Return an absolute HTTP(S) URL suitable for a link or remote image, or an empty string. */
+export function safeHttpUrl(value) {
+  if (typeof value !== 'string' || !value.trim()) return '';
+  try {
+    const url = new URL(value, globalThis.location?.origin || 'https://altay.invalid');
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : '';
+  } catch {
+    return '';
+  }
 }
 
 /**
