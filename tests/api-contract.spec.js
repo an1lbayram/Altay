@@ -22,7 +22,10 @@ const USER_AGENT = 'AltayApp/1.0 (https://an1lbayram-github-io.vercel.app/)';
 // Acceptable donuyor - 26 Ekim calistirmasi buna takildi. Zaman asimi /
 // baglanti hatalari da istek nesnesi yerine istisna firlattigi icin eskiden
 // tekrar denenmeden testi dusuruyordu; artik onlar da gecici sayiliyor.
-const TRANSIENT_STATUSES = new Set([406, 408, 425, 429, 500, 502, 503, 504]);
+// src/js/services/overpass.js ile ayni: Overpass sorgu basarisiz olunca HTTP 200 + remark donuyor.
+const OVERPASS_RUNTIME_ERROR = /runtime error|timed out|out of memory/i;
+
+const TRANSIENT_STATUSES =new Set([406, 408, 425, 429, 500, 502, 503, 504]);
 const RETRY_DELAYS_MS = [2000, 5000];
 
 // Tek bir deneme: ya { res } ya da { reason } (gecici hata aciklamasi) doner.
@@ -150,16 +153,35 @@ test.describe('Real API contracts', () => {
       // Some Overpass mirrors or intermediaries return an HTML/XML error page with HTTP 200.
       // Treat an unparsable body as a temporary mirror failure and try the next endpoint.
       // A valid JSON response with an unexpected shape remains a contract failure below.
+      let parsed;
       try {
-        data = JSON.parse(await result.res.text());
-        break;
+        parsed = JSON.parse(await result.res.text());
       } catch {
         failures.push({
           host,
           transient: true,
           detail: 'HTTP 200, yanit gecerli JSON degil (HTML/XML veya bozuk govde)',
         });
+        continue;
       }
+
+      // overpass.js ile ayni kural: sorgu sunucuda hata verdiyse (remark ile) ya da
+      // `elements` dizisi yoksa uygulama bir sonraki aynaya geciyor. Test de oyle yapmali;
+      // tek bir aynanin hatali cevabi tum sozlesmeyi kirmizi yapmasin. Hicbir ayna
+      // gecerli sonuc vermezse asagidaki expect, her aynanin ne dondurdugunu yazarak duser.
+      if (parsed?.remark && OVERPASS_RUNTIME_ERROR.test(parsed.remark)) {
+        failures.push({ host, transient: true, detail: `HTTP 200, sorgu hatasi: ${parsed.remark}` });
+        continue;
+      }
+      if (!parsed || !Array.isArray(parsed.elements)) {
+        const keys = parsed && typeof parsed === 'object' ? Object.keys(parsed).join(',') : typeof parsed;
+        const remark = parsed?.remark ? `; remark: ${String(parsed.remark).slice(0, 200)}` : '';
+        failures.push({ host, transient: false, detail: `HTTP 200, JSON'da elements dizisi yok (anahtarlar: ${keys}${remark})` });
+        continue;
+      }
+
+      data = parsed;
+      break;
     }
 
     const summary = failures.map((f) => `${f.host}: ${f.detail}`).join(' | ');
