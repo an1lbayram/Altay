@@ -173,6 +173,12 @@ test.describe('Real API contracts', () => {
         failures.push({ host, transient: true, detail: `HTTP 200, sorgu hatasi: ${parsed.remark}` });
         continue;
       }
+      // overpass-api.de yuk altindayken ya da paylasimli bulut IP'lerini keserken HTTP 200 ile
+      // yalnizca { "error": "..." } donduruyor. Bu bir erisim sorunu, sozlesme degisikligi degil.
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed.elements) && 'error' in parsed) {
+        failures.push({ host, transient: true, detail: `HTTP 200, sunucu hatasi: ${String(parsed.error).slice(0, 200)}` });
+        continue;
+      }
       if (!parsed || !Array.isArray(parsed.elements)) {
         const keys = parsed && typeof parsed === 'object' ? Object.keys(parsed).join(',') : typeof parsed;
         const remark = parsed?.remark ? `; remark: ${String(parsed.remark).slice(0, 200)}` : '';
