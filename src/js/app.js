@@ -7,6 +7,7 @@ import { renderSidebar } from './components/sidebar.js';
 import { Storage } from './services/storage.js';
 import { initLoader } from './components/loader.js';
 import { debounce, CATEGORIES, escapeHtml } from './utils/helpers.js';
+import { initCreditLinks } from './utils/credit-link.js';
 
 // DOM Cache
 const dom = {};
@@ -20,6 +21,7 @@ async function initApp() {
   applyInitialTheme();
   registerServiceWorker();
   initLoader();
+  initCreditLinks();
 
   // Initialize Map
   initMap('map');

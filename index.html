@@ -52,9 +52,11 @@
           <h1 id="titleReloadBtn" class="text-lg font-extrabold tracking-tight text-slate-900 dark:text-white leading-none flex items-center gap-1.5 cursor-pointer">
             Altay
           </h1>
-          <a href="https://an1lbayram-github-io.vercel.app/" target="_blank" rel="noopener noreferrer" class="text-[10px] font-mono text-teal-600 dark:text-teal-400 hover:underline mt-0.5 block font-bold transition-all">
-            &lt;/&gt; Created by an1lbayram
-          </a>
+          <div class="mt-1">
+            <a class="credit-btn credit-btn-small" href="https://an1lbayram.vercel.app" target="_blank" rel="noopener noreferrer" data-testid="credit-link-header">
+              <span class="credit-bracket">&lt;</span><span class="credit-label">Created by <span class="credit-name">an1lbayram</span></span><span class="credit-bracket">/&gt;</span><span class="credit-caret" aria-hidden="true"></span><span class="credit-line" aria-hidden="true"></span><span class="credit-sr">(yeni sekmede açılır)</span>
+            </a>
+          </div>
         </div>
       </div>
 
@@ -149,6 +151,11 @@
       <!-- Desktop Sidebar / Mobile Drawer Panel -->
       <aside id="sidebar" class="absolute top-4 right-0 md:right-4 bottom-4 w-80 sm:w-96 bg-white/95 dark:bg-slate-950/90 backdrop-blur-xl border border-slate-200 dark:border-slate-800 rounded-3xl md:rounded-3xl rounded-r-none p-4 shadow-2xl z-20 transition-transform duration-300 transform md:translate-x-0 translate-x-full flex flex-col">
         <div id="sidebar-content" class="flex-1 flex flex-col min-h-0"></div>
+        <footer class="altay-credit-footer">
+          <a class="credit-btn" href="https://an1lbayram.vercel.app" target="_blank" rel="noopener noreferrer" data-testid="credit-link-footer" data-credit-live>
+            <span class="credit-bracket">&lt;</span><span class="credit-label">Created by <span class="credit-name">an1lbayram</span></span><span class="credit-bracket">/&gt;</span><span class="credit-caret" aria-hidden="true"></span><span class="credit-line" aria-hidden="true"></span><span class="credit-sr">(yeni sekmede açılır)</span>
+          </a>
+        </footer>
       </aside>
 
     </main>
