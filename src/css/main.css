@@ -355,13 +355,18 @@
   --credit-ink: #0f172a;
   --credit-ink-soft: #475569;
 }
-:root.dark .credit-btn {
-  --credit-a: #2dd4bf;
-  --credit-b: #38bdf8;
-  --credit-bg: #020617;
-  --credit-border: #1e293b;
-  --credit-ink: #f8fafc;
-  --credit-ink-soft: #94a3b8;
+@media (prefers-color-scheme: dark) {
+  .credit-btn {
+    --credit-a: #2dd4bf;
+    --credit-b: #38bdf8;
+    --credit-bg: #020617;
+    --credit-border: #1e293b;
+    --credit-ink: #f8fafc;
+    --credit-ink-soft: #94a3b8;
+  }
+  .altay-credit-footer {
+    border-top-color: #1e293b;
+  }
 }
 .altay-credit-footer {
   display: flex;
@@ -369,7 +374,4 @@
   padding-top: 0.75rem;
   margin-top: 0.75rem;
   border-top: 1px solid #e2e8f0;
-}
-:root.dark .altay-credit-footer {
-  border-top-color: #1e293b;
 }
