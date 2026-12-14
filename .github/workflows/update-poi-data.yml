@@ -36,8 +36,8 @@ jobs:
 
       - name: Download Türkiye extract (Geofabrik) and verify checksum
         run: |
-          curl -sSfL --retry 3 -o turkey.osm.pbf https://download.geofabrik.de/europe/turkey-latest.osm.pbf
-          curl -sSfL --retry 3 -o turkey.osm.pbf.md5 https://download.geofabrik.de/europe/turkey-latest.osm.pbf.md5
+          curl --fail --show-error --location --retry 5 --retry-all-errors --retry-delay 10 --retry-max-time 600 --connect-timeout 30 --max-time 900 --output turkey.osm.pbf https://download.geofabrik.de/europe/turkey-latest.osm.pbf
+          curl --fail --show-error --location --retry 5 --retry-all-errors --retry-delay 10 --retry-max-time 600 --connect-timeout 30 --max-time 120 https://download.geofabrik.de/europe/turkey-latest.osm.pbf.md5 --output turkey.osm.pbf.md5
           echo "$(cut -d' ' -f1 turkey.osm.pbf.md5)  turkey.osm.pbf" | md5sum -c -
 
       - name: Build public/data/poi
