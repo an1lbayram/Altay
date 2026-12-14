@@ -23,7 +23,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
 
@@ -34,9 +34,14 @@ jobs:
       - name: Install pyosmium
         run: pip install osmium==4.3.2
 
+      - name: Install aria2 for resilient parallel downloads
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes aria2
+
       - name: Download Türkiye extract (Geofabrik) and verify checksum
         run: |
-          curl --fail --show-error --location --retry 5 --retry-all-errors --retry-delay 10 --retry-max-time 600 --connect-timeout 30 --max-time 900 --output turkey.osm.pbf https://download.geofabrik.de/europe/turkey-latest.osm.pbf
+          aria2c --continue=true --allow-overwrite=true --auto-file-renaming=false --max-connection-per-server=8 --split=8 --min-split-size=8M --max-tries=0 --retry-wait=15 --connect-timeout=30 --timeout=120 --summary-interval=30 --console-log-level=warn --out=turkey.osm.pbf https://download.geofabrik.de/europe/turkey-latest.osm.pbf
           curl --fail --show-error --location --retry 5 --retry-all-errors --retry-delay 10 --retry-max-time 600 --connect-timeout 30 --max-time 120 https://download.geofabrik.de/europe/turkey-latest.osm.pbf.md5 --output turkey.osm.pbf.md5
           echo "$(cut -d' ' -f1 turkey.osm.pbf.md5)  turkey.osm.pbf" | md5sum -c -
 
