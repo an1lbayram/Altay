@@ -286,6 +286,8 @@ export async function openPoiModal(poi) {
       const speechSuccess = speakText(`${poi.name}. ${textContent}`, () => {
         audioBtn.innerHTML = '<i class="fa-solid fa-play"></i> Dinle';
         isPlaying = false;
+      }, () => {
+        showToast('Cihazınızda Türkçe ses bulunamadı, varsayılan sesle okunuyor.', 'warning');
       });
       if (speechSuccess) {
         isPlaying = true;

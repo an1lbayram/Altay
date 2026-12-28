@@ -146,3 +146,58 @@ test.describe('POI data sources', () => {
     await expect(page.getByRole('heading', { name: 'Veriler Yüklenemedi' })).toHaveCount(0);
   });
 });
+
+test.describe('Audio guide', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  // The speech engine is replaced: test machines have no Turkish voice to listen to. This
+  // proves the real modal and button in each browser engine, not the sound itself.
+  test('the first Dinle click uses the Turkish voice even if the voices load late', async ({ page, context }) => {
+    await context.grantPermissions(['geolocation']);
+    await context.setGeolocation(FETHIYE);
+    await mockExternalServices(page, { staticData: STATIC_FIXTURE });
+    await page.addInitScript(() => {
+      class FakeSynth extends EventTarget {
+        voices = [];
+        spoken = [];
+        speaking = false;
+        pending = false;
+        getVoices() { return this.voices; }
+        speak(u) {
+          if (!u.text) return;
+          this.spoken.push(u);
+          this.speaking = true;
+        }
+        cancel() { this.speaking = false; }
+      }
+      const synth = new FakeSynth();
+      Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true });
+      Object.defineProperty(window, 'SpeechSynthesisUtterance', {
+        value: class { constructor(text) { this.text = text; } },
+        configurable: true,
+      });
+    });
+
+    await page.goto('/');
+    await expect(page.locator('#pois-count')).toHaveText('1', { timeout: 10000 });
+    await openSidebarOnMobile(page);
+    await page.getByRole('heading', { name: 'Amyntas Kaya Mezarları' }).click();
+    // The button is wired up once the description has replaced the loading text.
+    await expect(page.locator('#modal-description')).not.toContainText('veriler çekiliyor', { timeout: 15000 });
+
+    const audioBtn = page.locator('#modal-audio-btn');
+    await audioBtn.click();
+    await expect(audioBtn).toContainText('Durdur');
+    await page.evaluate(() => {
+      window.speechSynthesis.voices = [{ lang: 'en-US' }, { lang: 'tr-TR' }];
+      window.speechSynthesis.dispatchEvent(new Event('voiceschanged'));
+    });
+
+    await expect.poll(() => page.evaluate(() => window.speechSynthesis.spoken.map((u) => u.voice?.lang)))
+      .toEqual(['tr-TR']);
+
+    await page.locator('#modal-close-btn').click();
+    await expect(audioBtn).toContainText('Dinle');
+    expect(await page.evaluate(() => window.speechSynthesis.speaking)).toBe(false);
+  });
+});
