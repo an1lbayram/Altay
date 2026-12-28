@@ -58,6 +58,12 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Leave cross-origin images, styles and fonts to the browser. Re-fetching them here is checked
+  // against the CSP's connect-src instead of img-src/style-src/font-src, so place photos from
+  // upload.wikimedia.org were blocked on every visit after the first. Opaque responses were
+  // never cached below anyway.
+  if (event.request.destination && new URL(url).origin !== self.location.origin) return;
+
   event.respondWith(
     fetch(event.request)
       .then((response) => {

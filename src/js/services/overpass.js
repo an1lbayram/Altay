@@ -163,7 +163,7 @@ export function processElements(elements, lat, lng) {
         category: getPoiCategory(tags),
         distance: dist,
         wikipedia: tags.wikipedia || '',
-        image: tags.image || tags.wikimedia_commons || '',
+        image: tags.image || '',
         description: tags.description || tags.note || ''
       };
     })

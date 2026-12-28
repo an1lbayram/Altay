@@ -8,6 +8,23 @@ import { centerMap } from './map.js';
 
 let modalEl = null;
 
+const DEFAULT_IMAGE = 'https://images.unsplash.com/photo-1541961017774-22349e4a1262?q=80&w=600&auto=format&fit=crop';
+
+/**
+ * Show the first URL that loads, then the default photo. If even that fails (e.g. offline),
+ * hide the element so the plain header shows instead of a broken-image icon.
+ */
+function showFirstLoadableImage(imageEl, urls) {
+  const queue = [...urls.map(safeHttpUrl).filter(Boolean), DEFAULT_IMAGE];
+  const showNext = () => {
+    const url = queue.shift();
+    imageEl.classList.toggle('invisible', !url);
+    if (url) imageEl.src = url;
+  };
+  imageEl.onerror = showNext;
+  showNext();
+}
+
 export function initModal() {
   if (modalEl) return;
 
@@ -148,7 +165,7 @@ export async function openPoiModal(poi) {
   titleEl.textContent = poi.name;
   categoryBadge.textContent = poi.category || 'Tarihi Konum';
   distanceText.textContent = formatDistance(poi.distance);
-  imageEl.src = 'https://images.unsplash.com/photo-1541961017774-22349e4a1262?q=80&w=600&auto=format&fit=crop';
+  showFirstLoadableImage(imageEl, []);
   imageEl.alt = poi.name;
   descEl.innerHTML = '<div class="flex items-center gap-2 text-slate-500"><i class="fa-solid fa-spinner animate-spin"></i> Özgür API ağlarından veriler çekiliyor...</div>';
 
@@ -221,10 +238,7 @@ export async function openPoiModal(poi) {
   const regionContext = state.currentRegionName || state.searchQuery || '';
   const enriched = await fetchEnrichedPoiDetails(poi, regionContext);
 
-  if (enriched.image) {
-    const imageUrl = safeHttpUrl(enriched.image);
-    if (imageUrl) imageEl.src = imageUrl;
-  }
+  if (enriched.images.length > 0) showFirstLoadableImage(imageEl, enriched.images);
 
   // Handle UNESCO Badge
   if (enriched.isUnesco) {
