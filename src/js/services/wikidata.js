@@ -2,6 +2,8 @@
  * Wikidata SPARQL & Entity REST Service for verified historical knowledge
  */
 
+import { commonsFileUrl } from './commonsImage.js';
+
 const wikidataCache = new Map();
 
 /**
@@ -36,7 +38,7 @@ export async function getWikidataDetails(wikidataId) {
     const imageClaim = claims.P18?.[0];
     if (imageClaim && imageClaim.mainsnak?.datavalue?.value) {
       const fileName = imageClaim.mainsnak.datavalue.value;
-      imageUrl = `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(fileName)}?width=800`;
+      imageUrl = commonsFileUrl(fileName);
     }
 
     // Extract Inception / Construction Date (Property P571 or P580)

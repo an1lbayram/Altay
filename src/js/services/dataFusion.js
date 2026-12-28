@@ -1,6 +1,7 @@
 import { getWikipediaInfo } from './wikipedia.js';
 import { getWikidataDetails } from './wikidata.js';
 import { getLiveWeather, getElevation, isUnescoWorldHeritage } from './freeApis.js';
+import { getCategoryImageUrl, getCommonsCategory, getCommonsFileUrl, getImageTagUrl } from './commonsImage.js';
 
 /**
  * Extracts the fulfilled value from a Promise.allSettled() result, logging the
@@ -10,6 +11,28 @@ function settledOrFallback(result, sourceName, fallback = null) {
   if (result.status === 'fulfilled') return result.value;
   console.warn(`Data fusion: "${sourceName}" kaynağı başarısız oldu, diğer kaynaklarla devam ediliyor.`, result.reason);
   return fallback;
+}
+
+/**
+ * Photo URLs to try for a place, best first. The caller moves on to the next one when a URL
+ * fails to load (dead link, web page instead of an image, host outside the CSP).
+ * A Commons category is looked up only when no source loaded for this place has its photo.
+ */
+async function resolveImages(tags, wikidataInfo, wikiInfo) {
+  const wikipediaImage = wikiInfo.thumbnail || '';
+  const images = [
+    getImageTagUrl(tags.image),
+    getCommonsFileUrl(tags.wikimedia_commons),
+    wikidataInfo?.imageUrl || ''
+  ];
+
+  // Without a wikipedia tag the article was matched by name, so the tagged category wins.
+  const category = getCommonsCategory(tags.wikimedia_commons);
+  const hasTrustedPhoto = wikidataInfo?.imageUrl || (tags.wikipedia && wikipediaImage);
+  if (category && !hasTrustedPhoto) images.push(await getCategoryImageUrl(category));
+
+  images.push(wikipediaImage);
+  return [...new Set(images.filter(Boolean))];
 }
 
 /**
@@ -51,17 +74,7 @@ export async function fetchEnrichedPoiDetails(poi, regionContext = '') {
   const isUnesco = isUnescoWorldHeritage(poi.name, tags);
 
   // 4. Fused Image Resolution Priority
-  let finalImage = '';
-  if (tags.image) {
-    finalImage = tags.image.startsWith('http') ? tags.image : `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(tags.image)}?width=800`;
-  } else if (tags.wikimedia_commons) {
-    const commonsVal = tags.wikimedia_commons.replace(/^Category:/i, '').replace(/^File:/i, '');
-    finalImage = `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(commonsVal)}?width=800`;
-  } else if (wikidataInfo?.imageUrl) {
-    finalImage = wikidataInfo.imageUrl;
-  } else if (wikiInfo.thumbnail) {
-    finalImage = wikiInfo.thumbnail;
-  }
+  const images = await resolveImages(tags, wikidataInfo, wikiInfo);
 
   // 5. Fused Text Description Resolution
   let finalExtract = wikiInfo.extract;
@@ -93,7 +106,7 @@ export async function fetchEnrichedPoiDetails(poi, regionContext = '') {
   return {
     title: poi.name,
     extract: finalExtract,
-    image: finalImage,
+    images,
     pageUrl: wikiInfo.pageUrl || (wikidataId ? `https://www.wikidata.org/wiki/${wikidataId}` : ''),
     specs,
     weather: weatherData,
